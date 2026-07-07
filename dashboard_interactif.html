@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Tourisme IDF</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        :root {
+            --navy: #1A1F71;
+            --rose: #D63384;
+            --teal: #2A9D8F;
+            --rouge: #E63946;
+            --orange: #F4A261;
+            --bg: #0f1119;
+            --card: #1a1d2e;
+            --card-border: #2a2d3e;
+            --text: #e8e8f0;
+            --text-muted: #8b8fa3;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+        /* HEADER */
+        .topbar { display: flex; align-items: center; justify-content: space-between; padding: 1rem 2rem; border-bottom: 1px solid var(--card-border); }
+        .topbar h1 { font-size: 1.3rem; font-weight: 700; background: linear-gradient(135deg, var(--rose), var(--orange)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .topbar .subtitle { font-size: 0.75rem; color: var(--text-muted); }
+        .filters { display: flex; gap: 0.8rem; align-items: center; }
+        .filters select { background: var(--card); color: var(--text); border: 1px solid var(--card-border); padding: 0.4rem 0.8rem; border-radius: 8px; font-size: 0.8rem; }
+
+        /* KPI ROW */
+        .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; padding: 1.2rem 2rem; }
+        .kpi { background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; padding: 1.2rem; position: relative; overflow: hidden; }
+        .kpi::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px; }
+        .kpi:nth-child(1)::before { background: var(--rose); }
+        .kpi:nth-child(2)::before { background: var(--teal); }
+        .kpi:nth-child(3)::before { background: var(--orange); }
+        .kpi:nth-child(4)::before { background: var(--rouge); }
+        .kpi:nth-child(5)::before { background: var(--navy); }
+        .kpi:nth-child(6)::before { background: #8B5CF6; }
+        .kpi .label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem; }
+        .kpi .value { font-size: 1.8rem; font-weight: 800; }
+        .kpi .delta { font-size: 0.75rem; margin-top: 0.3rem; }
+        .kpi .delta.up { color: var(--teal); }
+        .kpi .delta.down { color: var(--rouge); }
+
+        /* GRID CHARTS */
+        .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; padding: 0 2rem 1rem; }
+        .charts-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 0 2rem 1rem; }
+        .charts-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; padding: 0 2rem 1.5rem; }
+        .chart-card { background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; padding: 1.2rem; }
+        .chart-card h3 { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.8rem; font-weight: 500; }
+        .chart-card canvas { width: 100% !important; max-height: 280px; }
+
+        /* TABLE */
+        .table-card { overflow-x: auto; }
+        .table-card table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+        .table-card th { color: var(--text-muted); font-weight: 500; text-align: left; padding: 0.6rem; border-bottom: 1px solid var(--card-border); }
+        .table-card td { padding: 0.6rem; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .table-card tr:hover { background: rgba(214,51,132,0.05); }
+        .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.7rem; font-weight: 600; }
+        .badge-rose { background: rgba(214,51,132,0.15); color: var(--rose); }
+        .badge-teal { background: rgba(42,157,143,0.15); color: var(--teal); }
+        .badge-orange { background: rgba(244,162,97,0.15); color: var(--orange); }
+
+        @media (max-width: 900px) {
+            .charts-grid, .charts-grid-2, .charts-grid-3 { grid-template-columns: 1fr; }
+            .kpi-row { grid-template-columns: repeat(2, 1fr); }
+            .topbar { flex-direction: column; gap: 0.5rem; }
+        }
+    </style>
+</head>
+<body>
+<!-- TOPBAR -->
+<div class="topbar">
+    <div>
+        <h1>Dashboard Tourisme Ile-de-France</h1>
+        <div class="subtitle">Comment aider les acteurs du tourisme francilien a cibler sur les bons segments de visiteurs, au bon moment, pour le bon territoire ?</div>
+    </div>
+    <div class="filters">
+        <select id="yearFilter" onchange="updateDashboard()">
+            <option value="all">Toutes les annees</option>
+            <option value="2025" selected>2025</option>
+            <option value="2024">2024</option>
+            <option value="2023">2023</option>
+            <option value="2019">2019 (pre-COVID)</option>
+        </select>
+    </div>
+</div>
+
+<!-- KPI ROW -->
+<div class="kpi-row">
+    <div class="kpi">
+        <div class="label">Sejours totaux IDF</div>
+        <div class="value" id="kpi-sejours">49.0M</div>
+        <div class="delta down" id="kpi-sejours-delta">-3.1% vs 2019</div>
+    </div>
+    <div class="kpi">
+        <div class="label">Depense moy / jour</div>
+        <div class="value" id="kpi-depense">121 &euro;</div>
+        <div class="delta up" id="kpi-depense-delta">+8% vs 2019</div>
+    </div>
+    <div class="kpi">
+        <div class="label">Part Paris</div>
+        <div class="value" id="kpi-paris">59.7%</div>
+        <div class="delta down" id="kpi-paris-delta">-1.7% vs 2024</div>
+    </div>
+    <div class="kpi">
+        <div class="label">Repeaters Paris</div>
+        <div class="value" id="kpi-repeaters">69.7%</div>
+        <div class="delta down" id="kpi-repeaters-delta">-3.4 pts vs 2019</div>
+    </div>
+    <div class="kpi">
+        <div class="label">Satisfaction globale</div>
+        <div class="value" id="kpi-satisfaction">97.1%</div>
+        <div class="delta up" id="kpi-satisfaction-delta">+4.4 pts vs 2019</div>
+    </div>
+    <div class="kpi">
+        <div class="label">NPS moyen</div>
+        <div class="value" id="kpi-nps">16.4</div>
+        <div class="delta down" id="kpi-nps-delta">-5.2 pts vs 2019</div>
+    </div>
+</div>
+<!-- ROW 1 : Evolution + Croissance -->
+<div class="charts-grid">
+    <div class="chart-card">
+        <h3>BON TERRITOIRE &mdash; Parts des zones dans les sejours IDF (2014-2025)</h3>
+        <canvas id="chartZones"></canvas>
+    </div>
+    <div class="chart-card">
+        <h3>Croissance 2024 &rarr; 2025</h3>
+        <canvas id="chartCroissance"></canvas>
+    </div>
+</div>
+
+<!-- ROW 2 : Volumes + Repeaters -->
+<div class="charts-grid-2">
+    <div class="chart-card">
+        <h3>BON MOMENT &mdash; Volume sejours IDF par annee</h3>
+        <canvas id="chartVolumes"></canvas>
+    </div>
+    <div class="chart-card">
+        <h3>BON MOMENT &mdash; Repeaters Paris vs Couronne</h3>
+        <canvas id="chartRepeaters"></canvas>
+    </div>
+</div>
+
+<!-- ROW 3 : Segments + Depense + Table -->
+<div class="charts-grid-3">
+    <div class="chart-card">
+        <h3>BON SEGMENT &mdash; Top nationalites depense/jour</h3>
+        <canvas id="chartNationalites"></canvas>
+    </div>
+    <div class="chart-card">
+        <h3>BON SEGMENT &mdash; Motifs (depense vs NPS)</h3>
+        <canvas id="chartMotifs"></canvas>
+    </div>
+    <div class="chart-card table-card">
+        <h3>Personas &mdash; Segments identifies (KMeans)</h3>
+        <table>
+            <thead><tr><th>Persona</th><th>Taille</th><th>Depense/j</th><th>Type</th></tr></thead>
+            <tbody>
+                <tr><td>Francais fidele urbain</td><td>26.7%</td><td>118 &euro;</td><td><span class="badge badge-teal">CRM</span></td></tr>
+                <tr><td>Primo-visiteur international</td><td>22.7%</td><td>201 &euro;</td><td><span class="badge badge-rose">Acquisition</span></td></tr>
+                <tr><td>Fidele international</td><td>22.7%</td><td>197 &euro;</td><td><span class="badge badge-teal">CRM</span></td></tr>
+                <tr><td>Famille francaise motorisee</td><td>15.2%</td><td>112 &euro;</td><td><span class="badge badge-teal">CRM</span></td></tr>
+                <tr><td>Congressiste parisien</td><td>12.0%</td><td>209 &euro;</td><td><span class="badge badge-orange">Bleisure</span></td></tr>
+                <tr><td>Long-sejour enracine</td><td>0.8%</td><td>57 &euro;</td><td><span class="badge badge-rose">Niche</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+<script>
+// DATA
+const years = [2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025];
+const parisShare = [54.9,55.6,54.8,56.6,56.8,56.9,44.4,49.5,53.3,57.3,58.6,59.7];
+const petiteShare = [20.8,19.2,19.5,17.9,18.0,18.6,22.8,20.6,19.7,17.2,18.6,19.3];
+const grandeShare = [24.3,25.2,25.7,25.5,25.2,24.5,32.8,29.9,27.0,25.5,22.8,21.0];
+
+const totalSejours = [45.8,47.0,45.1,48.1,50.1,50.6,17.4,21.6,44.1,47.6,48.7,49.0];
+
+const parisRepeaters = [73.4,73.8,75.5,74.5,72.9,73.1,86.5,84.5,75.8,75.4,71.2,69.7];
+const couronneRepeaters = [87.9,89.4,90.0,89.9,91.6,90.9,91.8,92.0,87.8,86.8,87.3,87.4];
+
+const croissanceDepts = {labels:['Seine-Saint-Denis','Paris','Hauts-de-Seine','Val d\'Oise','Seine-et-Marne','Yvelines','Essonne','Val-de-Marne'], values:[-11.3,-1.7,0.9,1.1,11.1,11.4,11.8,11.9]};
+
+const topNatios = {labels:['Australie','Royaume-Uni','Coree du Sud','Pays-Bas','Chine','Japon','Etats-Unis','Belgique','Espagne','Allemagne'], values:[215,209,189,188,186,181,175,167,155,148]};
+
+const motifs = [
+    {name:'Vacances', depense:156, nps:37.7, size:40},
+    {name:'Professionnel', depense:157, nps:1.5, size:25},
+    {name:'Personnel', depense:129, nps:31.7, size:55},
+    {name:'Visite famille', depense:91, nps:17.8, size:30},
+    {name:'Visite amis', depense:101, nps:28.1, size:20}
+];
+// CHART CONFIG
+Chart.defaults.color = '#8b8fa3';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
+Chart.defaults.font.family = 'Inter';
+
+// CHART 1 : Zones
+new Chart(document.getElementById('chartZones'), {
+    type: 'line',
+    data: {
+        labels: years,
+        datasets: [
+            {label:'Paris', data:parisShare, borderColor:'#D63384', backgroundColor:'rgba(214,51,132,0.1)', fill:true, tension:0.3, borderWidth:2.5, pointRadius:3},
+            {label:'Petite couronne', data:petiteShare, borderColor:'#2A9D8F', backgroundColor:'rgba(42,157,143,0.05)', fill:true, tension:0.3, borderWidth:2, pointRadius:2},
+            {label:'Grande couronne', data:grandeShare, borderColor:'#F4A261', backgroundColor:'rgba(244,162,97,0.05)', fill:true, tension:0.3, borderWidth:2, pointRadius:2}
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: {legend:{position:'bottom', labels:{boxWidth:12, padding:15}}},
+        scales: {y:{title:{display:true, text:'%'}, min:0, max:70}}
+    }
+});
+
+// CHART 2 : Croissance
+new Chart(document.getElementById('chartCroissance'), {
+    type: 'bar',
+    data: {
+        labels: croissanceDepts.labels,
+        datasets: [{
+            data: croissanceDepts.values,
+            backgroundColor: croissanceDepts.values.map(v => v < 0 ? '#E63946' : '#2A9D8F'),
+            borderRadius: 4
+        }]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true,
+        plugins: {legend:{display:false}},
+        scales: {x:{title:{display:true, text:'%'}}}
+    }
+});
+
+// CHART 3 : Volumes
+new Chart(document.getElementById('chartVolumes'), {
+    type: 'bar',
+    data: {
+        labels: years,
+        datasets: [{
+            data: totalSejours,
+            backgroundColor: years.map(y => (y===2020||y===2021) ? 'rgba(230,57,70,0.5)' : 'rgba(214,51,132,0.7)'),
+            borderRadius: 4
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {legend:{display:false}},
+        scales: {y:{title:{display:true, text:'Millions'}}}
+    }
+});
+
+// CHART 4 : Repeaters
+new Chart(document.getElementById('chartRepeaters'), {
+    type: 'line',
+    data: {
+        labels: years,
+        datasets: [
+            {label:'Paris', data:parisRepeaters, borderColor:'#D63384', borderWidth:2.5, tension:0.3, pointRadius:3},
+            {label:'Couronne (moy.)', data:couronneRepeaters, borderColor:'#2A9D8F', borderWidth:2, tension:0.3, pointRadius:2, borderDash:[5,3]}
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: {legend:{position:'bottom', labels:{boxWidth:12}}},
+        scales: {y:{min:60, max:100, title:{display:true, text:'%'}}}
+    }
+});
+// CHART 5 : Top nationalites
+new Chart(document.getElementById('chartNationalites'), {
+    type: 'bar',
+    data: {
+        labels: topNatios.labels,
+        datasets: [{
+            data: topNatios.values,
+            backgroundColor: 'rgba(214,51,132,0.7)',
+            borderRadius: 4
+        }]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true,
+        plugins: {legend:{display:false}},
+        scales: {x:{title:{display:true, text:'EUR/jour'}}}
+    }
+});
+
+// CHART 6 : Motifs scatter (bubble)
+new Chart(document.getElementById('chartMotifs'), {
+    type: 'bubble',
+    data: {
+        datasets: motifs.map((m, i) => ({
+            label: m.name,
+            data: [{x: m.depense, y: m.nps, r: m.size / 4}],
+            backgroundColor: ['#D63384','#1A1F71','#2A9D8F','#F4A261','#8B5CF6'][i],
+            borderColor: 'rgba(255,255,255,0.3)',
+            borderWidth: 1
+        }))
+    },
+    options: {
+        responsive: true,
+        plugins: {legend:{position:'bottom', labels:{boxWidth:10, font:{size:10}}}},
+        scales: {
+            x:{title:{display:true, text:'Depense EUR/j'}, min:70, max:180},
+            y:{title:{display:true, text:'NPS'}, min:-5, max:45}
+        }
+    }
+});
+
+function updateDashboard() {
+    // Placeholder for year filter interactivity
+    var y = document.getElementById('yearFilter').value;
+    // In a real app, this would re-query data. Here it's static demo.
+}
+</script>
+</body>
+</html>
